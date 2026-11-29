@@ -191,8 +191,15 @@ export class ProfilePage implements OnInit {
         {
           text: 'Logout',
           handler: async () => {
-            await this.appwriteService.logout();
-            await this.router.navigate(['/login']);
+            try {
+              await this.appwriteService.logout();
+              await this.router.navigate(['/login']);
+            } catch (error) {
+              await this.toastService.showToast(
+                error instanceof Error ? error.message : 'Could not log out',
+                'danger'
+              );
+            }
           }
         }
       ]

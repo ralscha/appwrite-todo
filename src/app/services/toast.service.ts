@@ -9,13 +9,15 @@ export class ToastService {
     message: string,
     color: 'success' | 'danger' | 'warning' | 'medium' = 'medium',
     duration = 3000,
-    position: 'top' | 'bottom' | 'middle' = 'top'
+    position: 'top' | 'bottom' | 'middle' = 'top',
+    undo?: () => Promise<void>
   ) {
     const toast = await this.toastController.create({
       message,
       duration,
       color,
-      position
+      position,
+      buttons: undo ? [{ text: 'Undo', handler: () => { void undo(); } }] : []
     });
     await toast.present();
   }

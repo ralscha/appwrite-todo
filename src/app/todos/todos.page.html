@@ -2,7 +2,7 @@
   <ion-toolbar>
     <ion-title>My Todos</ion-title>
     <ion-buttons slot="end">
-      <ion-button (click)="toggleHideCompleted()">
+      <ion-button aria-label="Only unfinished todos" [attr.aria-pressed]="hideCompleted()" (click)="toggleHideCompleted()">
         <ion-icon
           [name]="hideCompleted() ? 'eye' : 'eye-off'"
           slot="icon-only" />
@@ -35,8 +35,12 @@
   } @else if (todos().length === 0) {
     <div class="empty-state">
       <ion-text>
-        <h2>No todos yet!</h2>
-        <p>Create your first todo by clicking the + button below.</p>
+        @if (hideCompleted()) {
+          <h2>No unfinished todos</h2>
+        } @else {
+          <h2>No todos yet!</h2>
+          <p>Create your first todo by clicking the + button below.</p>
+        }
       </ion-text>
     </div>
   } @else {

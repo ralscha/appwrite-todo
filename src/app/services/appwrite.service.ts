@@ -1,6 +1,7 @@
 import { Service, signal } from '@angular/core';
 import {
   Account,
+  AppwriteException,
   Client,
   ID,
   Models,
@@ -34,7 +35,7 @@ type TodoRow = Models.Row & {
 export class AppwriteService {
   isLoggedIn = signal<boolean>(false);
   currentUser = signal<User | null>(null);
-  authInitialized = signal<boolean>(false);
+  readonly authReady: Promise<void>;
 
   private readonly client: Client;
   private readonly account: Account;
@@ -51,7 +52,7 @@ export class AppwriteService {
     this.account = new Account(this.client);
     this.tablesDB = new TablesDB(this.client);
 
-    this.checkAuth();
+    this.authReady = this.checkAuth();
   }
 
   async login(credentials: LoginRequest): Promise<AuthData> {
@@ -95,8 +96,11 @@ export class AppwriteService {
   async logout(): Promise<void> {
     try {
       await this.account.deleteSession({ sessionId: 'current' });
-    } catch {
-      // The current session may already be gone; local auth state still needs clearing.
+    } catch (error) {
+      if (!(error instanceof AppwriteException) ||
+          (error.code !== 401 && error.type !== 'user_session_not_found')) {
+        throw this.handleError(error);
+      }
     }
     this.isLoggedIn.set(false);
     this.currentUser.set(null);
@@ -118,18 +122,21 @@ export class AppwriteService {
     try {
       const user = await this.account.get();
       const userData = this.mapAppwriteUserToUser(user);
+      const session = await this.account.getSession({ sessionId: 'current' });
       this.isLoggedIn.set(true);
       this.currentUser.set(userData);
-      const session = await this.account.getSession({ sessionId: 'current' });
       return {
         token: session.$id,
         record: userData
       };
-    } catch {
-      await this.logout();
+    } catch (error) {
+      if (!(error instanceof AppwriteException) ||
+          (error.code !== 401 && error.type !== 'user_session_not_found')) {
+        throw this.handleError(error);
+      }
+      this.currentUser.set(null);
+      this.isLoggedIn.set(false);
       return null;
-    } finally {
-      this.authInitialized.set(true);
     }
   }
 
@@ -296,8 +303,6 @@ export class AppwriteService {
     } catch {
       this.isLoggedIn.set(false);
       this.currentUser.set(null);
-    } finally {
-      this.authInitialized.set(true);
     }
   }
 
